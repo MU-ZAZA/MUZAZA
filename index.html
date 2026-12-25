@@ -317,6 +317,7 @@ function wordHit(h,w){
   if(st.length<=2){ return new RegExp("(^|[^\u05D0-\u05EA])[והבלש]?"+st+"(ים|ות)?(?=[^\u05D0-\u05EA]|$)").test(h); }
   return h.includes(st);
 }
+function nameRank(p){ const q=norm(query).replace(/#/g,"").trim(); if(!q) return 0; const n=norm(p.name)+" "; return q.split(/\s+/).every(w=>wordHit(n,w))?1:0; }
 function matches(p){
   if(p.sold) return false;
   if(colorSel && !hasColor(p,colorSel)) return false;
@@ -339,7 +340,7 @@ function renderColors(){
 function renderGrid(){
   const S=searchActive(); const list = PRODUCTS.filter(p=>S? matches(p) : (current==="הכול"||p.cat===current)).sort((a,b)=>{ const ci=c=>{const i=CATEGORIES.findIndex(x=>x.name===c);return i<0?99:i;};
     const ti=t=>{const i=THEMES.indexOf(t);return i<0?99:i;};
-    return (a.sold?1:0)-(b.sold?1:0) || ti(a.theme)-ti(b.theme) || ci(a.cat)-ci(b.cat) || (a.code||"").localeCompare(b.code||""); });
+    return (a.sold?1:0)-(b.sold?1:0) || (S?nameRank(b)-nameRank(a):0) || ti(a.theme)-ti(b.theme) || ci(a.cat)-ci(b.cat) || (a.code||"").localeCompare(b.code||""); });
   const g = document.getElementById("grid");
   const sr=document.getElementById("sres");
   if(S){ const n=list.filter(p=>!p.sold).length; sr.textContent = list.length? (n===1?"נמצא מוצר זמין אחד":`נמצאו ${n} מוצרים זמינים`) : ""; document.getElementById("cats").style.opacity=.45; }
