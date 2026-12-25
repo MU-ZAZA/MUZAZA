@@ -90,7 +90,7 @@
 
 <header>
   <img src="logo.webp" alt="MUZAZA – אקססוריז בעיצוב מיוחד">
-  <p class="tagline">הכל בעבודת יד</p>
+  <p class="tagline">✨ הכל בעבודת יד ✨</p>
 </header>
 
 <section class="search">
@@ -318,6 +318,7 @@ function wordHit(h,w){
   return h.includes(st);
 }
 function matches(p){
+  if(p.sold) return false;
   if(colorSel && !hasColor(p,colorSel)) return false;
   const q=norm(query).replace(/#/g,"").trim(); if(!q) return true;
   if(/^\d+$/.test(q)) return !p.sold && p.code===q.padStart(3,"0");
@@ -341,7 +342,7 @@ function renderGrid(){
     return (a.sold?1:0)-(b.sold?1:0) || ti(a.theme)-ti(b.theme) || ci(a.cat)-ci(b.cat) || (a.code||"").localeCompare(b.code||""); });
   const g = document.getElementById("grid");
   const sr=document.getElementById("sres");
-  if(S){ const n=list.filter(p=>!p.sold).length; sr.textContent = list.length? `נמצאו ${n} מוצרים זמינים`+(list.length>n?` (+${list.length-n} שנמכרו)`:"") : ""; document.getElementById("cats").style.opacity=.45; }
+  if(S){ const n=list.filter(p=>!p.sold).length; sr.textContent = list.length? (n===1?"נמצא מוצר זמין אחד":`נמצאו ${n} מוצרים זמינים`) : ""; document.getElementById("cats").style.opacity=.45; }
   else { sr.textContent=""; document.getElementById("cats").style.opacity=1; }
   if(S && !list.length){ const q=norm(query).replace(/#/g,"").trim(); g.innerHTML = `<div class="empty soon-box"><div class="big">לא נמצא 🙈</div>${/^\d+$/.test(q)?"אין מוצר זמין עם המספר הזה – אולי הוא כבר נמכר":"לא מצאנו מוצר שמתאים לחיפוש – נסו מילה אחרת"}</div>`; return; }
   if(SOON.has(current) && !list.length){ g.innerHTML = `<div class="empty soon-box"><div class="big">✨ בקרוב! ✨</div>${current} מחרוזים בדרך אלינו – שווה לחזור לבדוק</div>`; return; }
