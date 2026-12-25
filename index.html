@@ -26,6 +26,19 @@
     box-shadow:0 2px 0 #e6d6ff,0 4px 14px rgba(123,63,242,.12);transition:transform .15s}
   .chip:hover{transform:translateY(-2px)}
   .chip.active{color:#fff;background:linear-gradient(90deg,var(--pink),var(--magenta),var(--purple));box-shadow:0 4px 16px rgba(214,59,232,.35)}
+  .search{max-width:640px;margin:14px auto 0;padding:0 16px}
+  .sbox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 8px 6px 16px;
+    box-shadow:0 2px 0 #e6d6ff,0 4px 14px rgba(123,63,242,.12)}
+  .sbox input{flex:1;border:0;outline:0;font:inherit;font-size:1.05rem;color:var(--ink);background:transparent;min-width:0;padding:6px 0}
+  .sbox .ic{font-size:1.15rem;padding-right:6px}
+  .sbox .clr{border:0;background:#f3e8ff;color:var(--purple);font:inherit;font-weight:700;border-radius:999px;width:32px;height:32px;cursor:pointer;display:none}
+  .sbox.has .clr{display:block}
+  .colors{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+  .cdot{border:0;cursor:pointer;font:inherit;font-size:.85rem;color:var(--ink);background:#fff;border-radius:999px;padding:4px 10px 4px 6px;
+    display:flex;align-items:center;gap:6px;box-shadow:0 1px 0 #e6d6ff,0 2px 8px rgba(123,63,242,.1)}
+  .cdot i{width:18px;height:18px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.12)}
+  .cdot.active{outline:3px solid var(--magenta)}
+  .sres{text-align:center;color:var(--muted);margin:6px 0 0;font-size:.95rem;min-height:1.2em}
   main{max-width:1100px;margin:0 auto;padding:16px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
   .card{background:var(--card);border-radius:22px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;
@@ -79,6 +92,14 @@
   <img src="logo.webp" alt="MUZAZA – אקססוריז בעיצוב מיוחד">
   <p class="tagline">הכל בעבודת יד</p>
 </header>
+
+<section class="search">
+  <div class="sbox" id="sbox"><span class="ic">🔍</span>
+    <input id="q" type="search" inputmode="search" placeholder="חיפוש לפי מספר, צבע או מילה…" autocomplete="off">
+    <button class="clr" id="qclr" aria-label="ניקוי">✕</button></div>
+  <div class="colors" id="colors"></div>
+  <p class="sres" id="sres"></p>
+</section>
 
 <nav class="cats" id="cats"></nav>
 
@@ -264,13 +285,65 @@ function imgHtml(p){ return p.image ? `<img src="${p.image}" alt="${p.name}">` :
 function renderCats(){
   const nav = document.getElementById("cats");
   nav.innerHTML = CATS.map(c=>`<button class="chip ${c===current?"active":""} ${SOON.has(c)?"soon":""}" data-c="${c}">${SOON.has(c)?'<span class="soon-tag">בקרוב!</span> ':""}${c}</button>`).join("");
-  nav.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ current=b.dataset.c; try{history.replaceState(null,"",current==="הכול"?location.pathname:"#"+encodeURIComponent(current))}catch(e){} renderCats(); renderGrid(); });
+  nav.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ current=b.dataset.c; if(searchActive()){ query=""; colorSel=null; const qi=document.getElementById("q"); qi.value=""; document.getElementById("sbox").classList.remove("has"); renderColors(); } try{history.replaceState(null,"",current==="הכול"?location.pathname:"#"+encodeURIComponent(current))}catch(e){} renderCats(); renderGrid(); });
 }
+
+const COLORS=[
+  {n:"ורוד",c:"#ff8fcf",r:["ורוד","פוקסי","מסטיק","רוז"]},
+  {n:"סגול",c:"#a66bf0",r:["סגול","לילך","לבנדר"]},
+  {n:"תכלת",c:"#8fd8ff",r:["תכלת"]},
+  {n:"כחול",c:"#3a6df0",r:["כחול"]},
+  {n:"טורקיז",c:"#2ccfc4",r:["טורקיז","מנטה"]},
+  {n:"ירוק",c:"#4cc46a",r:["ירוק"]},
+  {n:"צהוב",c:"#ffd23f",r:["צהוב","צהבהב"]},
+  {n:"כתום",c:"#ff9a3c",r:["כתום","כתומ"]},
+  {n:"אדום",c:"#e8323c",r:["אדום","אדומ"]},
+  {n:"חום",c:"#9a6236",r:["חום ","חומה","חומים","בז׳","בז'"]},
+  {n:"שחור",c:"#222",r:["שחור"]},
+  {n:"לבן",c:"#fff",r:["לבן","לבנ"]},
+  {n:"זהב",c:"#e0b23a",r:["זהב","זהוב"]},
+  {n:"כסף",c:"#c9ccd4",r:["כסף","כסוף","כסופ"]},
+  {n:"צבעוני",c:"conic-gradient(#ff3fb4,#ffd23f,#22d3ee,#7b3ff2,#ff3fb4)",r:["צבעונ","קשת"]}
+];
+let query="", colorSel=null;
+const norm=t=>(t||"").toLowerCase().replace(/[\u0591-\u05C7]/g,"").replace(/[׳’`]/g,"'").replace(/[״“”]/g,'"');
+const hay=p=>norm([p.name,p.desc,p.cat,...(p.details||[]),p.deal||""].join(" ")+" ");
+const hasColor=(p,col)=>{const h=hay(p);return col.r.some(r=>h.includes(norm(r)));};
+function searchActive(){ return query.trim()!=="" || colorSel!==null; }
+function stem(w){ let x=w; if(x.length>4) x=x.replace(/(ות|ים|יות)$/,""); if(x.length>3) x=x.replace(/[התי]$/,""); return x; }
+function wordHit(h,w){
+  if(h.includes(w)) return true;
+  const st=stem(w); if(st===w) return false;
+  if(st.length<=2){ return new RegExp("(^|[^\u05D0-\u05EA])[והבלש]?"+st+"(ים|ות)?(?=[^\u05D0-\u05EA]|$)").test(h); }
+  return h.includes(st);
+}
+function matches(p){
+  if(colorSel && !hasColor(p,colorSel)) return false;
+  const q=norm(query).replace(/#/g,"").trim(); if(!q) return true;
+  if(/^\d+$/.test(q)) return !p.sold && p.code===q.padStart(3,"0");
+  const h=hay(p);
+  return q.split(/\s+/).every(w=>{ const col=COLORS.find(c=>norm(c.n)===w||c.r.some(r=>norm(r).trim()===w)); return col? col.r.some(r=>h.includes(norm(r))) : wordHit(h,w); });
+}
+function renderColors(){
+  const el=document.getElementById("colors");
+  const avail=COLORS.filter(c=>PRODUCTS.some(p=>!p.sold&&hasColor(p,c)));
+  el.innerHTML=avail.map(c=>`<button class="cdot ${colorSel&&colorSel.n===c.n?"active":""}" data-n="${c.n}"><i style="background:${c.c}"></i>${c.n}</button>`).join("");
+  el.querySelectorAll(".cdot").forEach(b=>b.onclick=()=>{ const c=COLORS.find(x=>x.n===b.dataset.n); colorSel=(colorSel&&colorSel.n===c.n)?null:c; renderColors(); renderGrid(); });
+}
+(function(){
+  const qi=document.getElementById("q"), box=document.getElementById("sbox");
+  qi.oninput=()=>{ query=qi.value; box.classList.toggle("has",!!qi.value); renderGrid(); };
+  document.getElementById("qclr").onclick=()=>{ qi.value=""; query=""; box.classList.remove("has"); renderGrid(); qi.focus(); };
+})();
 function renderGrid(){
-  const list = PRODUCTS.filter(p=>current==="הכול"||p.cat===current).sort((a,b)=>{ const ci=c=>{const i=CATEGORIES.findIndex(x=>x.name===c);return i<0?99:i;};
+  const S=searchActive(); const list = PRODUCTS.filter(p=>S? matches(p) : (current==="הכול"||p.cat===current)).sort((a,b)=>{ const ci=c=>{const i=CATEGORIES.findIndex(x=>x.name===c);return i<0?99:i;};
     const ti=t=>{const i=THEMES.indexOf(t);return i<0?99:i;};
     return (a.sold?1:0)-(b.sold?1:0) || ti(a.theme)-ti(b.theme) || ci(a.cat)-ci(b.cat) || (a.code||"").localeCompare(b.code||""); });
   const g = document.getElementById("grid");
+  const sr=document.getElementById("sres");
+  if(S){ const n=list.filter(p=>!p.sold).length; sr.textContent = list.length? `נמצאו ${n} מוצרים זמינים`+(list.length>n?` (+${list.length-n} שנמכרו)`:"") : ""; document.getElementById("cats").style.opacity=.45; }
+  else { sr.textContent=""; document.getElementById("cats").style.opacity=1; }
+  if(S && !list.length){ const q=norm(query).replace(/#/g,"").trim(); g.innerHTML = `<div class="empty soon-box"><div class="big">לא נמצא 🙈</div>${/^\d+$/.test(q)?"אין מוצר זמין עם המספר הזה – אולי הוא כבר נמכר":"לא מצאנו מוצר שמתאים לחיפוש – נסו מילה אחרת"}</div>`; return; }
   if(SOON.has(current) && !list.length){ g.innerHTML = `<div class="empty soon-box"><div class="big">✨ בקרוב! ✨</div>${current} מחרוזים בדרך אלינו – שווה לחזור לבדוק</div>`; return; }
   if(!list.length){ g.innerHTML = `<div class="empty soon-box"><div class="big">✨ מוצרים חדשים בדרך ✨</div>${current} מחרוזים יעלו לכאן ממש בקרוב</div>`; return; }
   g.innerHTML = list.map(p=>`<div class="card ${p.sold?"sold":""}" data-id="${p.id}" tabindex="0">
@@ -299,7 +372,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeP(); });
 footerWa.href = waLink("היי MUZAZA! 💖 יש לי שאלה");
 phoneText.textContent = "או בטלפון: " + PHONE_DISPLAY;
 
-renderCats(); renderGrid();
+renderCats(); renderColors(); renderGrid();
 </script>
 </body>
 </html>
